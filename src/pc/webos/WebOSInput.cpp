@@ -729,20 +729,18 @@ void processRaw(const RawEvent &e)
 //
 //  In the world                          In menus / GUI screens / chat
 //  ----------------------------------    --------------------------------------
-//  Left stick   W/A/S/D                  Left stick   cursor (keyboard keys while
-//  Right stick  look around                           the on-screen keyboard is up)
-//  A            jump                     Right stick  cursor
-//  B            Q (drop item)            A            left click (types the key
-//  Y            inventory (E)                         while the keyboard is up)
-//  X            -                        B            Escape
-//  RT           break block (left click) X            right click
-//  LT           place / use (right click) Y            E (closes the inventory)
-//  RB / LB      next / previous slot     RT / LT      left / right click
-//  Start        Escape                   RB / LB      scroll
-//  D-pad up     F3 (debug screen)        D-pad       moves the cursor exactly one inventory
-//  D-pad down   -                                    slot per press (repeats while held);
-//  D-pad l/r    -                                    keyboard up: moves over the keys;
-//                                                    text screens: D-pad down toggles the keyboard
+//  Left stick   W/A/S/D                  Left stick   cursor / on-screen keyboard
+//  Right stick  smooth camera look       Right stick  cursor
+//  A            jump                     A            select
+//  B            sneak                    B            Escape
+//  X            inventory (E)            X            inventory (E), where applicable
+//  Y            drop item (Q)            Y            -
+//  RT           break block              RT           left click
+//  LT           place / use              LT           right click
+//  RB / LB      next / previous slot     RB / LB      scroll
+//  Start        Escape                   Start        Escape
+//  D-pad up/down previous/next slot      D-pad        move the cursor / keyboard
+//  D-pad left/right camera fallback                  text screens: down toggles keyboard
 //  L3 (left stick click)  chat (T)       L3           closes the chat
 //                                        R3 (hold)    precision cursor (about 1/3 speed)
 // ---------------------------------------------------------------------------
@@ -758,12 +756,14 @@ enum PadAxis
 	PAD_AXIS_COUNT
 };
 
-const float PAD_STICK_DEADZONE = 0.20f;
+const float PAD_STICK_DEADZONE = 8000.0f / 32767.0f;
 // Mouse units per second at full deflection. The game multiplies these by the
 // in-game Sensitivity option (100% = 1.0) and 0.15 degrees per unit, so 800
 // is about 120 degrees per second at full deflection and default sensitivity.
 const float PAD_LOOK_SPEED = 800.0f;
 const float PAD_LOOK_CURVE = 1.8f;       // >1: fine control near the centre of the stick
+const float PAD_TRIGGER_ON = 16000.0f / 32767.0f;
+const float PAD_TRIGGER_OFF = 0.35f;
 // Pixels per second at 1080 lines, full deflection. This used to be 1500,
 // which crossed the whole inventory in half a second and made crafting
 // impossible.
@@ -955,21 +955,17 @@ void padButton(SDL_GameControllerButton b, bool down)
 			if (menu)
 				setKey(SDLK_ESCAPE, down);
 			else
-				setKey(SDLK_q, down); // drop item
+				setKey(SDLK_LSHIFT, down); // sneak
 			break;
 
 		case SDL_CONTROLLER_BUTTON_X:
-			if (menu)
-			{
-				g_lastPointerTime = now;
-				setRight(down);
-			}
+			if (!(menu && osk::available()))
+				setKey(SDLK_e, down); // inventory
 			break;
 
 		case SDL_CONTROLLER_BUTTON_Y:
-			// On a text screen "e" would be typed into the field.
-			if (!(menu && osk::available()))
-				setKey(SDLK_e, down); // inventory
+			if (!menu)
+				setKey(SDLK_q, down); // drop item
 			break;
 
 		case SDL_CONTROLLER_BUTTON_START:
@@ -1012,7 +1008,7 @@ void padButton(SDL_GameControllerButton b, bool down)
 				else if (menu)
 					padStepPress(0, now); // one slot up
 				else
-					tapKey(SDLK_F3); // debug screen
+					injectWheel(1); // previous hotbar slot
 			}
 			break;
 
@@ -1023,6 +1019,8 @@ void padButton(SDL_GameControllerButton b, bool down)
 					osk::toggle(); // show / hide the on-screen keyboard (text screens)
 				else if (menu)
 					padStepPress(1, now); // one slot down
+				else
+					injectWheel(-1); // next hotbar slot
 			}
 			break;
 
@@ -1192,14 +1190,19 @@ void padUpdate(double dt)
 
 	float lx = g_padAxis[PAD_LX], ly = g_padAxis[PAD_LY];
 	float rx = g_padAxis[PAD_RX], ry = g_padAxis[PAD_RY];
+	if (!menu)
+	{
+		rx += g_padButton[SDL_CONTROLLER_BUTTON_DPAD_RIGHT] - g_padButton[SDL_CONTROLLER_BUTTON_DPAD_LEFT];
+		rx = std::max(-1.0f, std::min(1.0f, rx));
+	}
 	applyStickDeadzone(lx, ly);
 	applyStickDeadzone(rx, ry);
 
 	// Triggers: RT = left click (break), LT = right click (place). Only the
 	// trigger's own press/release is forwarded, so clicks coming from other
 	// sources (Magic Remote, mouse over VNC, A/X in menus) are not cancelled.
-	const bool rightTrigger = hysteresis(g_padRightTrigger, g_padAxis[PAD_RT], 0.5f, 0.3f);
-	const bool leftTrigger = hysteresis(g_padLeftTrigger, g_padAxis[PAD_LT], 0.5f, 0.3f);
+	const bool rightTrigger = hysteresis(g_padRightTrigger, g_padAxis[PAD_RT], PAD_TRIGGER_ON, PAD_TRIGGER_OFF);
+	const bool leftTrigger = hysteresis(g_padLeftTrigger, g_padAxis[PAD_LT], PAD_TRIGGER_ON, PAD_TRIGGER_OFF);
 	if (rightTrigger != g_padRightTrigger)
 	{
 		g_padRightTrigger = rightTrigger;

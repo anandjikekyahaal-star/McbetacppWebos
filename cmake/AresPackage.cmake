@@ -20,6 +20,12 @@ set(_ipk "${CPACK_PACKAGE_DIRECTORY}/${_ipk_name}")
 file(REMOVE "${_ipk}")
 file(RENAME "${_ipks}" "${_ipk}")
 message(STATUS "IPK: ${_ipk}")
+execute_process(
+	COMMAND "${CPACK_WEBOS_PYTHON}" "${CPACK_WEBOS_RESOURCE_OPTIMIZER}" "optimize-ipk" "${_ipk}"
+	COMMAND_ERROR_IS_FATAL ANY
+)
+file(SIZE "${_ipk}" _ipk_size)
+message(STATUS "Final IPK size: ${_ipk_size} bytes")
 
 find_program(GEN_MANIFEST webosbrew-gen-manifest)
 if(NOT GEN_MANIFEST)
