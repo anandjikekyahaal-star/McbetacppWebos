@@ -1024,6 +1024,42 @@ add_library(McBetaCppCore OBJECT
 add_executable(McBetaCpp "src/pc/Main.cpp")
 target_link_libraries(McBetaCpp PRIVATE McBetaCppCore)
 
+# webOS ARM release size: optimize each translation unit for size and let the
+# linker discard unreferenced sections. Keep exception/RTTI support: the game
+# uses both (including catch handlers and dynamic_cast), so disabling either
+# would make this target fail to compile or change runtime behavior.
+if(B173_WEBOS AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+	foreach(tgt McBetaCppCore McBetaCpp)
+		target_compile_options(${tgt} PRIVATE
+			"$<$<CONFIG:Release>:-Os>"
+			"$<$<CONFIG:Release>:-flto>"
+			"$<$<CONFIG:Release>:-ffunction-sections>"
+			"$<$<CONFIG:Release>:-fdata-sections>"
+		)
+	endforeach()
+	target_link_options(McBetaCpp PRIVATE
+		"$<$<CONFIG:Release>:-flto>"
+		"$<$<CONFIG:Release>:-Wl,--gc-sections>"
+		"$<$<CONFIG:Release>:-s>"
+	)
+endif()
+
+# Strip the actual executable after linking, before CPack stages it for
+# ares-package. StripWebOS.cmake also strips the staged executable and SDL2.
+if(B173_WEBOS AND UNIX)
+	if(NOT CMAKE_STRIP)
+		find_program(CMAKE_STRIP NAMES "${CMAKE_C_COMPILER_TARGET}-strip" strip)
+	endif()
+	if(NOT CMAKE_STRIP)
+		message(FATAL_ERROR "No strip tool found for the webOS executable")
+	endif()
+	add_custom_command(TARGET McBetaCpp POST_BUILD
+		COMMAND "${CMAKE_STRIP}" --strip-all "$<TARGET_FILE:McBetaCpp>"
+		COMMENT "Stripping webOS executable"
+		VERBATIM
+	)
+endif()
+
 # webOS ARM TVs can ship an older libstdc++.so.6 than the SDK used to build
 # this program. Keep the C++ runtime inside the executable so it does not
 # request GLIBCXX_3.4.29+ / CXXABI_* symbols from the TV. SDL2 and libc stay

@@ -38,24 +38,26 @@ and USB pads). Controllers SDL has no mapping for are treated as Xbox-layout.
 
 | Gamepad | In the world | In menus / inventory / chat |
 |---|---|---|
-| Left stick | W / A / S / D | move the cursor (walks over the keys while the keyboard is up) |
-| Right stick | look around | move the cursor |
-| A | jump | left click (types the highlighted key while the keyboard is up) |
-| B | Q (drop item) | Escape |
-| X | - | right click |
-| Y | inventory (E) | E (closes the inventory; ignored on text screens) |
-| RT | break block (left click) | left click |
-| LT | place / use (right click) | right click |
+| Left stick | W / A / S / D (8000-unit deadzone) | move the cursor (walks over the keys while the keyboard is up) |
+| Right stick | smooth camera look with a non-linear response curve | move the cursor |
+| A | jump | select / left click (presses the highlighted key while the keyboard is up) |
+| B | sneak (hold) | Escape / back |
+| X | open / close inventory (E) | inventory (where applicable; ignored on text screens) |
+| Y | drop item (Q) | - |
+| RT (>16000) | attack / break block | left click |
+| LT (>16000) | place block / use item | right click |
 | RB / LB | next / previous hotbar slot | scroll |
-| Start | Escape | Escape |
-| D-pad up | F3 (debug screen) | move the cursor one inventory slot up (keyboard up: move up) |
-| D-pad down | - | one slot down (text screens: show / hide the on-screen keyboard) |
-| D-pad left / right | - | one slot left / right (keyboard up: move left / right) |
+| Start | Escape / pause menu | Escape |
+| D-pad up / down | previous / next hotbar slot | move the cursor one inventory slot (keyboard up: move up/down; text screens: down toggles the keyboard) |
+| D-pad left / right | camera look fallback | move the cursor one inventory slot (keyboard up: move left/right) |
 | Right stick click (R3), held | - | precision cursor (about 1/3 speed) |
 | Left stick click (L3) | open chat (T) | closes the chat |
 
 The log shows `[PAD] ...` lines when a controller is connected and for the first
 button presses, which helps if a button is mapped wrongly.
+
+No virtual touch buttons are drawn; the game view remains clear apart from its
+normal center crosshair.
 
 ## On-screen keyboard (text screens only)
 

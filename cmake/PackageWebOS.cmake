@@ -12,6 +12,14 @@ if(CMAKE_VERSION VERSION_LESS 3.19)
 	message(FATAL_ERROR "webOS packaging needs CMake 3.19 or newer")
 endif()
 
+# Reduce the audio payload in the staged copy only. OGG Vorbis decoding is
+# already built into the game, and the optimizer preserves every asset path.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+find_program(WEBOS_FFMPEG_EXECUTABLE NAMES ffmpeg)
+if(NOT WEBOS_FFMPEG_EXECUTABLE)
+	message(FATAL_ERROR "ffmpeg is required to optimize webOS package audio")
+endif()
+
 # appinfo.json is generated from deploy/webos/appinfo.json; the only
 # substitution is the version, taken from project(VERSION).
 configure_file(deploy/webos/appinfo.json "${CMAKE_CURRENT_BINARY_DIR}/appinfo.json" @ONLY)
@@ -42,8 +50,11 @@ set(CPACK_PACKAGE_DIRECTORY "${CMAKE_SOURCE_DIR}/dist")
 # Only names the staging directory; ares-package names the IPK itself from
 # appinfo.json (see AresPackage.cmake).
 set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}_${WEBOS_PACKAGE_ARCH}")
-set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_SOURCE_DIR}/cmake/StripWebOS.cmake")
-# Stripping is done by StripWebOS.cmake so the bundled SDL2 is covered too.
+set(CPACK_WEBOS_PYTHON "${Python3_EXECUTABLE}")
+set(CPACK_WEBOS_FFMPEG "${WEBOS_FFMPEG_EXECUTABLE}")
+set(CPACK_PRE_BUILD_SCRIPTS
+	"${CMAKE_SOURCE_DIR}/cmake/OptimizeWebOSResources.cmake;${CMAKE_SOURCE_DIR}/cmake/StripWebOS.cmake")
+# Staged stripping also covers the bundled SDL2 runtime.
 set(CPACK_STRIP_FILES FALSE)
 
 configure_file("${CMAKE_SOURCE_DIR}/cmake/CPackConfig.webOS.cmake.in" CPackConfig.webOS.cmake @ONLY)
